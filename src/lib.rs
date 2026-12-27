@@ -1,9 +1,12 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
+mod dht;
+mod krpc;
 mod lookup;
 mod routing;
 
+pub use dht::Dht;
 pub use lookup::{Lookup, Step};
 pub use routing::{Observation, RoutingTable};
 

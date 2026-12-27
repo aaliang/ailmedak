@@ -2,4 +2,12 @@
 name = "ailmedak"
 version = "0.2.0"
 edition = "2024"
-description = "Transport-independent Kademlia routing and iterative node lookup"
+description = "Kademlia routing and read-only BitTorrent DHT peer discovery"
+
+[dependencies]
+bencode = { git = "https://github.com/aaliang/bittorrent.git", rev = "851aa8ecdf32eeacc15f7f5f171eba348c9aa66e" }
+rand = "0.9"
+tokio = { version = "1", features = ["net", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
