@@ -1,27 +1,39 @@
 # ailmedak
-ailmedak is kademlia spelled backwards!
 
-Ailmedak is a collection of libraries and protocols to spin up massively available distributed hash tables. It is inspired by Kademlia proposed by Petar Maymounkov and  David Mazières.
+Kademlia spelled backwards. A Rust 2024 library for routing and iterative node lookup, with no dependencies or unsafe code in the active crate.
 
-Included is a binary to start a DHT node within a 160-bit namespace and a default k-factor of 8. Both of these can be tuneable (though the namespace size must be specified at compile time)
-Ailmedak's long term goal is to be almost exclusively stack-based. While this may be useful for extremely stringent performance requirements (but probably not) and/or in embedded systems the true reason behind this is because forcing no dynamic memory is a fun challenge :)
+The 2016 Rust 1.5 prototype (custom UDP protocol, client, cluster scripts and original tests) is archived in `legacy/`, outside the active build. It contains unsafe uninitialized memory and is for historical reference only. This is a new API, not a drop-in replacement for those binaries.
 
-This is still a work in progress!
+## Using the core
 
-This is currently just a P system in terms of CAP theorem. It will eventually become AP
+`NodeId` is 20 bytes, most significant byte first. `RoutingTable` uses 160 fixed XOR-distance buckets of eight contacts. Call `observe` for direct observations only. If it returns `Observation::Probe`, ping the incumbent; on success observe it again, or on timeout call `replace_unresponsive` with the incumbent and replacement.
 
-## requirements
-platform: Unix/Linux
-rust 1.5.0
-optional: elixir, erlang for some scripts
+```rust
+use ailmedak::{Contact, Lookup, NodeId, RoutingTable, Step};
+use std::time::{Duration, Instant};
 
-## starting a node
-- with cargo:
-  ```cargo run --bin main -- -p 3444 -a 8000```
-- from binary:
-  ```./main -p 3444 -a 8000```
+let local = NodeId([0; 20]);
+let target = NodeId([1; 20]);
+let seed = Contact { id: NodeId([2; 20]), addr: ([127, 0, 0, 1], 3000).into() };
+let mut table = RoutingTable::new(local);
+table.observe(seed);
+let mut lookup = Lookup::new(local, target, table.closest(target), Duration::from_secs(2));
+let now = Instant::now();
+assert_eq!(lookup.poll(now), Step::Query(seed));
+assert!(lookup.reply(now, seed, []));
+assert_eq!(lookup.poll(now), Step::Finished(vec![seed]));
+```
 
-## local cluster
-4 nodes on one process for development purposes
-```cargo run --bin multi```
+Poll repeatedly on `Query` to fill up to four slots per lookup. On `WaitUntil`, wait for a reply or the deadline, then poll again. Supply monotonic times. `Finished` returns up to eight responsive nodes in XOR-distance order, not torrent peers.
 
+The caller owns sockets, transaction matching, and overall time and referral limits. No wire protocol, persistent storage, or BitTorrent integration yet. The next milestone is read-only BEP 5 peer discovery.
+
+## Check
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+The tests run offline and advance a simulated clock without sleeping.
